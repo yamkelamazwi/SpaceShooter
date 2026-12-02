@@ -1,10 +1,31 @@
 // Draw the player directly on the canvas instead of using an image sprite.
 playerImage.src = "";
 
-drawPlayer = function () {
+// Keep the ship above a dedicated touch-control strip at the bottom of the canvas.
+player.y = canvas.height - 110;
+const touchControlHeight = 80;
+
+const drawCanvasPlayer = function () {
   if (!playerVisible) {
     return;
   }
+
+  ctx.save();
+  ctx.globalAlpha = 0.55;
+  ctx.fillStyle = "rgba(12, 35, 67, 0.55)";
+  ctx.fillRect(0, canvas.height - touchControlHeight, canvas.width, touchControlHeight);
+  ctx.strokeStyle = "rgba(105, 239, 255, 0.28)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(18, canvas.height - touchControlHeight);
+  ctx.lineTo(canvas.width - 18, canvas.height - touchControlHeight);
+  ctx.stroke();
+  ctx.fillStyle = "rgba(180, 236, 255, 0.58)";
+  ctx.font = "12px sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("SWIPE LEFT  31  RIGHT TO MOVE", canvas.width / 2, canvas.height - touchControlHeight / 2);
+  ctx.restore();
 
   ctx.save();
   ctx.translate(player.x, player.y);
@@ -95,7 +116,9 @@ drawPlayer = function () {
   ctx.restore();
 };
 
-// Touch controls use a relative drag: touching the screen does not teleport the ship.
+drawPlayer = drawCanvasPlayer;
+
+// Touch control is a relative drag that starts only in the reserved strip below the ship.
 let touchPointerId = null;
 let touchAnchorX = 0;
 let touchAnchorPlayerX = 0;
@@ -109,7 +132,6 @@ updatePlayer = function (deltaTime) {
     return;
   }
 
-  // Ease toward the drag target to make movement feel smooth on phones.
   const easing = 1 - Math.exp(-14 * deltaTime);
   player.x += (touchTargetX - player.x) * easing;
 };
@@ -117,10 +139,16 @@ updatePlayer = function (deltaTime) {
 movePlayerToPointer = function (event) {
   const bounds = canvas.getBoundingClientRect();
   const scaleX = canvas.width / bounds.width;
+  const scaleY = canvas.height / bounds.height;
   const pointerX = (event.clientX - bounds.left) * scaleX;
+  const pointerY = (event.clientY - bounds.top) * scaleY;
 
-  // The first call is from pointerdown; anchor the gesture without moving the ship.
   if (touchPointerId !== event.pointerId) {
+    // Ignore touches outside the bottom strip and never jump on touch-down.
+    if (pointerY < canvas.height - touchControlHeight) {
+      return;
+    }
+
     touchPointerId = event.pointerId;
     touchAnchorX = pointerX;
     touchAnchorPlayerX = player.x;
