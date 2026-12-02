@@ -51,8 +51,8 @@ const bossImages = {
 
 bossImages[5].src = "BossEnemyLevel5.png";
 bossImages[10].src = "BossEnemyLevel10.png";
-bossImages[15].src = "BossEnemylevel15.png";
-bossImages[20].src = "BossEnemylevel20.png";
+bossImages[15].src = "BossEnemyLevel15.jpg";
+bossImages[20].src = "BossEnemyLevel20.png";
 bossImages[25].src = "BossEnemyLevel25.jpg";
 
 for (let i = 0; i < 75; i++) {
