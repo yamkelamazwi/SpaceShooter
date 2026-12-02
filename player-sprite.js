@@ -1,4 +1,6 @@
-// Replace the image-based player rendering with a distinctive canvas-drawn ship.
+// Force the game to use the canvas-drawn player ship, never an image sprite.
+playerImage.src = "";
+
 drawPlayer = function () {
   if (!playerVisible) {
     return;
@@ -11,7 +13,7 @@ drawPlayer = function () {
     ctx.globalAlpha = 0.35;
   }
 
-  // Soft engine glow makes the player's ship easy to pick out.
+  // Cyan engine aura and twin exhaust distinguish the player's ship.
   const engineGlow = ctx.createRadialGradient(0, 20, 2, 0, 20, 19);
   engineGlow.addColorStop(0, "rgba(82, 255, 246, 0.9)");
   engineGlow.addColorStop(1, "rgba(82, 255, 246, 0)");
@@ -20,7 +22,7 @@ drawPlayer = function () {
   ctx.ellipse(0, 20, 15, 20, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Broad swept wings and tail fins give the player ship a unique silhouette.
+  // Player-only broad swept wings with a bright cyan outline.
   ctx.fillStyle = "#176b9b";
   ctx.strokeStyle = "#8cfaff";
   ctx.lineWidth = 2;
@@ -41,7 +43,7 @@ drawPlayer = function () {
   ctx.fill();
   ctx.stroke();
 
-  // Bright wing panels distinguish the player's ship from the purple enemies.
+  // Bright wing panels.
   ctx.fillStyle = "#57d9ef";
   ctx.beginPath();
   ctx.moveTo(-10, -5);
@@ -59,7 +61,7 @@ drawPlayer = function () {
   ctx.closePath();
   ctx.fill();
 
-  // Central fuselage and luminous cockpit.
+  // White fuselage and blue cockpit.
   ctx.fillStyle = "#d8fbff";
   ctx.beginPath();
   ctx.moveTo(0, -23);
@@ -76,7 +78,7 @@ drawPlayer = function () {
   ctx.ellipse(0, -7, 3, 7, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Twin engine nozzles and bright exhaust.
+  // Twin nozzles and yellow exhaust flames.
   ctx.fillStyle = "#15264b";
   ctx.fillRect(-9, 13, 6, 8);
   ctx.fillRect(3, 13, 6, 8);
