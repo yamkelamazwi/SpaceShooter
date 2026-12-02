@@ -23,6 +23,8 @@ let invulnerableTimer = 0;
 let gameState = "start";
 let paused = false;
 let playerVisible = true;
+let boss = null;
+let bossSpawnedForLevel = 0;
 
 const keys = {
   left: false,
@@ -35,6 +37,23 @@ const enemyBullets = [];
 const enemies = [];
 const explosions = [];
 const powerUps = [];
+
+const playerImage = new Image();
+playerImage.src = "PlayerBattleShip.png";
+
+const bossImages = {
+  5: new Image(),
+  10: new Image(),
+  15: new Image(),
+  20: new Image(),
+  25: new Image()
+};
+
+bossImages[5].src = "BossEnemyLevel5.png";
+bossImages[10].src = "BossEnemyLevel10.png";
+bossImages[15].src = "BossEnemylevel15.png";
+bossImages[20].src = "BossEnemylevel20.png";
+bossImages[25].src = "BossEnemyLevel25.jpg";
 
 for (let i = 0; i < 75; i++) {
   stars.push({
@@ -70,6 +89,16 @@ function saveBestScore() {
   updateHud();
 }
 
+function updateLevelFromScore() {
+  const scoreLevel = Math.floor(score / 1000) + 1;
+
+  if (scoreLevel > level) {
+    level = scoreLevel;
+  }
+
+  updateHud();
+}
+
 function resetGame() {
   score = 0;
   level = 1;
@@ -81,6 +110,8 @@ function resetGame() {
   invulnerableTimer = 1.5;
   playerVisible = true;
   paused = false;
+  boss = null;
+  bossSpawnedForLevel = 0;
   player.x = canvas.width / 2;
 
   bullets.length = 0;
@@ -237,6 +268,101 @@ function updateEnemies(deltaTime) {
   }
 }
 
+function getBossImage() {
+  if (level >= 25) {
+    return bossImages[25];
+  }
+
+  if (level >= 20) {
+    return bossImages[20];
+  }
+
+  if (level >= 15) {
+    return bossImages[15];
+  }
+
+  if (level >= 10) {
+    return bossImages[10];
+  }
+
+  if (level >= 5) {
+    return bossImages[5];
+  }
+
+  return null;
+}
+
+function createBoss() {
+  const health = 15 + level * 2;
+
+  boss = {
+    x: canvas.width / 2,
+    y: -130,
+    width: 180,
+    height: 110,
+    speed: 55,
+    health: health,
+    maxHealth: health,
+    shotTimer: 1,
+    active: false
+  };
+}
+
+function updateBoss(deltaTime) {
+  if (!boss) {
+    return;
+  }
+
+  if (!boss.active) {
+    boss.y = boss.y + boss.speed * deltaTime;
+
+    if (boss.y >= 100) {
+      boss.y = 100;
+      boss.active = true;
+    }
+
+    return;
+  }
+
+  boss.x =
+    canvas.width / 2 +
+    Math.sin(performance.now() / 900) * 140;
+
+  boss.shotTimer = boss.shotTimer - deltaTime;
+
+  if (boss.shotTimer <= 0) {
+    if (level >= 15) {
+      enemyBullets.push({
+        x: boss.x - 35,
+        y: boss.y + boss.height / 2,
+        width: 6,
+        height: 12,
+        speed: 220
+      });
+
+      enemyBullets.push({
+        x: boss.x,
+        y: boss.y + boss.height / 2,
+        width: 6,
+        height: 12,
+        speed: 220
+      });
+
+      enemyBullets.push({
+        x: boss.x + 35,
+        y: boss.y + boss.height / 2,
+        width: 6,
+        height: 12,
+        speed: 220
+      });
+    } else {
+      fireEnemyShot(boss);
+    }
+
+    boss.shotTimer = 1.1;
+  }
+}
+
 function updateEnemyBullets(deltaTime) {
   for (let i = enemyBullets.length - 1; i >= 0; i--) {
     enemyBullets[i].y =
@@ -348,7 +474,7 @@ function rectanglesOverlap(first, second) {
 }
 
 function loseLife() {
-  if (invulnerableTimer > 0) {
+  if (invulnerableTimer > 0 || gameState !== "playing") {
     return;
   }
 
@@ -359,6 +485,7 @@ function loseLife() {
   updateHud();
 
   if (lives <= 0) {
+    saveBestScore();
     playerVisible = false;
     gameState = "gameover";
   }
@@ -373,10 +500,8 @@ function checkCollisions() {
         if (lives < 3) {
           lives = lives + 1;
         }
-      } else {
-        if (weaponLevel < 3) {
-          weaponLevel = weaponLevel + 1;
-        }
+      } else if (weaponLevel < 3) {
+        weaponLevel = weaponLevel + 1;
       }
 
       powerUps.splice(i, 1);
@@ -386,6 +511,28 @@ function checkCollisions() {
 
   for (let bulletIndex = bullets.length - 1; bulletIndex >= 0; bulletIndex--) {
     const bullet = bullets[bulletIndex];
+
+    if (boss && rectanglesOverlap(bullet, boss)) {
+      bullets.splice(bulletIndex, 1);
+      boss.health = boss.health - 1;
+
+      if (boss.health <= 0) {
+        createExplosion(boss.x, boss.y);
+
+        if (level >= 25) {
+          score = score + 5000;
+          boss = null;
+          saveBestScore();
+          gameState = "victory";
+        } else {
+          score = score + 1000;
+          boss = null;
+          saveBestScore();
+        }
+      }
+
+      continue;
+    }
 
     for (let enemyIndex = enemies.length - 1; enemyIndex >= 0; enemyIndex--) {
       const enemy = enemies[enemyIndex];
@@ -403,10 +550,7 @@ function checkCollisions() {
 
           enemies.splice(enemyIndex, 1);
           score = score + 100;
-
-          if (score > 0 && score % 1000 === 0) {
-            level = level + 1;
-          }
+          updateLevelFromScore();
 
           if (score >= 500 && weaponLevel < 2) {
             weaponLevel = 2;
@@ -417,7 +561,6 @@ function checkCollisions() {
           }
 
           saveBestScore();
-          updateHud();
         }
 
         break;
@@ -439,6 +582,10 @@ function checkCollisions() {
       loseLife();
     }
   }
+
+  if (boss && rectanglesOverlap(boss, player)) {
+    loseLife();
+  }
 }
 
 function drawBackground() {
@@ -456,19 +603,7 @@ function drawBackground() {
   ctx.globalAlpha = 1;
 }
 
-function drawPlayer() {
-  if (!playerVisible) {
-    return;
-  }
-
-  ctx.save();
-
-  if (playerFlashTimer > 0) {
-    ctx.globalAlpha = 0.35;
-  }
-
-  ctx.translate(player.x, player.y);
-
+function drawPlayerFallback() {
   ctx.fillStyle = "#15264b";
   ctx.strokeStyle = "#69efff";
   ctx.lineWidth = 2.5;
@@ -514,6 +649,32 @@ function drawPlayer() {
   ctx.lineTo(5, 17);
   ctx.closePath();
   ctx.fill();
+}
+
+function drawPlayer() {
+  if (!playerVisible) {
+    return;
+  }
+
+  ctx.save();
+
+  if (playerFlashTimer > 0) {
+    ctx.globalAlpha = 0.35;
+  }
+
+  ctx.translate(player.x, player.y);
+
+  if (playerImage.complete && playerImage.naturalWidth > 0) {
+    ctx.drawImage(
+      playerImage,
+      -player.width / 2,
+      -player.height / 2,
+      player.width,
+      player.height
+    );
+  } else {
+    drawPlayerFallback();
+  }
 
   ctx.restore();
   ctx.globalAlpha = 1;
@@ -568,6 +729,77 @@ function drawEnemy(enemy) {
   ctx.fillRect(-3, -4, 6, 8);
 
   ctx.restore();
+}
+
+function drawBossFallback() {
+  ctx.save();
+  ctx.translate(boss.x, boss.y);
+
+  ctx.fillStyle = "#52216f";
+  ctx.strokeStyle = "#df6bff";
+  ctx.lineWidth = 4;
+
+  ctx.beginPath();
+  ctx.moveTo(0, boss.height / 2);
+  ctx.lineTo(-boss.width / 2, boss.height / 5);
+  ctx.lineTo(-boss.width * 0.42, -boss.height / 2);
+  ctx.lineTo(-boss.width * 0.12, -boss.height * 0.32);
+  ctx.lineTo(0, -boss.height / 2);
+  ctx.lineTo(boss.width * 0.12, -boss.height * 0.32);
+  ctx.lineTo(boss.width * 0.42, -boss.height / 2);
+  ctx.lineTo(boss.width / 2, boss.height / 5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#ff5577";
+  ctx.fillRect(-boss.width * 0.3, -8, 18, 12);
+  ctx.fillRect(boss.width * 0.3 - 18, -8, 18, 12);
+
+  ctx.fillStyle = "#f8f871";
+  ctx.fillRect(-boss.width * 0.12, boss.height * 0.12, boss.width * 0.24, 8);
+
+  ctx.restore();
+}
+
+function drawBossHealthBar() {
+  if (!boss) {
+    return;
+  }
+
+  const barWidth = 160;
+  const barHeight = 8;
+  const barX = boss.x - barWidth / 2;
+  const barY = boss.y + boss.height / 2 + 10;
+  const healthRatio = Math.max(0, boss.health / boss.maxHealth);
+
+  ctx.fillStyle = "#35152e";
+  ctx.fillRect(barX, barY, barWidth, barHeight);
+
+  ctx.fillStyle = "#ff5577";
+  ctx.fillRect(barX, barY, barWidth * healthRatio, barHeight);
+}
+
+function drawBoss() {
+  if (!boss) {
+    return;
+  }
+
+  const image = getBossImage();
+
+  if (image && image.complete && image.naturalWidth > 0) {
+    ctx.drawImage(
+      image,
+      boss.x - boss.width / 2,
+      boss.y - boss.height / 2,
+      boss.width,
+      boss.height
+    );
+  } else {
+    drawBossFallback();
+  }
+
+  drawBossHealthBar();
 }
 
 function drawExplosions() {
@@ -646,6 +878,20 @@ function drawScreenOverlay() {
     ctx.fillStyle = "#69efff";
     ctx.fillText("TAP TO RESTART", canvas.width / 2, 400);
   }
+
+  if (gameState === "victory") {
+    ctx.fillStyle = "#f8f871";
+    ctx.font = "bold 38px sans-serif";
+    ctx.fillText("VICTORY!", canvas.width / 2, 260);
+
+    ctx.fillStyle = "#dffcff";
+    ctx.font = "22px sans-serif";
+    ctx.fillText("Score: " + score, canvas.width / 2, 310);
+    ctx.fillText("Best: " + bestScore, canvas.width / 2, 345);
+
+    ctx.fillStyle = "#69efff";
+    ctx.fillText("TAP TO PLAY AGAIN", canvas.width / 2, 400);
+  }
 }
 
 function drawPauseButton() {
@@ -705,6 +951,8 @@ window.addEventListener("keydown", function (event) {
   }
 
   if (event.key === "Enter" || event.key === " ") {
+    event.preventDefault();
+
     if (gameState !== "playing") {
       startGame();
     }
@@ -724,6 +972,11 @@ window.addEventListener("keyup", function (event) {
 });
 
 canvas.addEventListener("pointerdown", function (event) {
+  if (gameState === "victory") {
+    startGame();
+    return;
+  }
+
   if (gameState !== "playing") {
     startGame();
     return;
@@ -792,6 +1045,13 @@ function gameLoop(time) {
     updateEnemyBullets(deltaTime);
     updateExplosions(deltaTime);
     updatePowerUps(deltaTime);
+
+    if (level >= 5 && level % 5 === 0 && bossSpawnedForLevel !== level) {
+      bossSpawnedForLevel = level;
+      createBoss();
+    }
+
+    updateBoss(deltaTime);
     checkCollisions();
 
     shotTimer = shotTimer - deltaTime;
@@ -800,7 +1060,7 @@ function gameLoop(time) {
       firePlayerShot();
       shotTimer = 0.28;
     }
-  } else {
+  } else if (!paused) {
     updateExplosions(deltaTime);
   }
 
@@ -811,6 +1071,7 @@ function gameLoop(time) {
     drawEnemy(enemies[i]);
   }
 
+  drawBoss();
   drawExplosions();
   drawPowerUps();
   drawPlayer();
