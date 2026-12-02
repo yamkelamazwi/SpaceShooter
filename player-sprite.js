@@ -1,4 +1,4 @@
-// Force the game to use the canvas-drawn player ship, never an image sprite.
+// Draw the player directly on the canvas instead of using an image sprite.
 playerImage.src = "";
 
 drawPlayer = function () {
@@ -13,7 +13,6 @@ drawPlayer = function () {
     ctx.globalAlpha = 0.35;
   }
 
-  // Cyan engine aura and twin exhaust distinguish the player's ship.
   const engineGlow = ctx.createRadialGradient(0, 20, 2, 0, 20, 19);
   engineGlow.addColorStop(0, "rgba(82, 255, 246, 0.9)");
   engineGlow.addColorStop(1, "rgba(82, 255, 246, 0)");
@@ -22,7 +21,7 @@ drawPlayer = function () {
   ctx.ellipse(0, 20, 15, 20, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Player-only broad swept wings with a bright cyan outline.
+  // Broad swept wings and cyan trim give the player's ship a distinct silhouette.
   ctx.fillStyle = "#176b9b";
   ctx.strokeStyle = "#8cfaff";
   ctx.lineWidth = 2;
@@ -43,7 +42,6 @@ drawPlayer = function () {
   ctx.fill();
   ctx.stroke();
 
-  // Bright wing panels.
   ctx.fillStyle = "#57d9ef";
   ctx.beginPath();
   ctx.moveTo(-10, -5);
@@ -52,7 +50,6 @@ drawPlayer = function () {
   ctx.lineTo(-8, 7);
   ctx.closePath();
   ctx.fill();
-
   ctx.beginPath();
   ctx.moveTo(10, -5);
   ctx.lineTo(20, 5);
@@ -61,7 +58,6 @@ drawPlayer = function () {
   ctx.closePath();
   ctx.fill();
 
-  // White fuselage and blue cockpit.
   ctx.fillStyle = "#d8fbff";
   ctx.beginPath();
   ctx.moveTo(0, -23);
@@ -78,7 +74,6 @@ drawPlayer = function () {
   ctx.ellipse(0, -7, 3, 7, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Twin nozzles and yellow exhaust flames.
   ctx.fillStyle = "#15264b";
   ctx.fillRect(-9, 13, 6, 8);
   ctx.fillRect(3, 13, 6, 8);
@@ -90,7 +85,6 @@ drawPlayer = function () {
   ctx.lineTo(-3, 20);
   ctx.closePath();
   ctx.fill();
-
   ctx.beginPath();
   ctx.moveTo(3, 20);
   ctx.lineTo(6, 30);
@@ -100,3 +94,54 @@ drawPlayer = function () {
 
   ctx.restore();
 };
+
+// Touch controls use a relative drag: touching the screen does not teleport the ship.
+let touchPointerId = null;
+let touchAnchorX = 0;
+let touchAnchorPlayerX = 0;
+let touchTargetX = player.x;
+
+const updatePlayerWithKeyboardInput = updatePlayer;
+updatePlayer = function (deltaTime) {
+  if (touchPointerId === null) {
+    updatePlayerWithKeyboardInput(deltaTime);
+    touchTargetX = player.x;
+    return;
+  }
+
+  // Ease toward the drag target to make movement feel smooth on phones.
+  const easing = 1 - Math.exp(-14 * deltaTime);
+  player.x += (touchTargetX - player.x) * easing;
+};
+
+movePlayerToPointer = function (event) {
+  const bounds = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / bounds.width;
+  const pointerX = (event.clientX - bounds.left) * scaleX;
+
+  // The first call is from pointerdown; anchor the gesture without moving the ship.
+  if (touchPointerId !== event.pointerId) {
+    touchPointerId = event.pointerId;
+    touchAnchorX = pointerX;
+    touchAnchorPlayerX = player.x;
+    touchTargetX = player.x;
+    return;
+  }
+
+  const halfWidth = player.width / 2;
+  touchTargetX = Math.max(
+    halfWidth,
+    Math.min(canvas.width - halfWidth, touchAnchorPlayerX + pointerX - touchAnchorX)
+  );
+};
+
+function releaseTouchControl(event) {
+  if (event.pointerId === touchPointerId) {
+    touchPointerId = null;
+    touchTargetX = player.x;
+  }
+}
+
+canvas.addEventListener("pointerup", releaseTouchControl);
+canvas.addEventListener("pointercancel", releaseTouchControl);
+canvas.addEventListener("lostpointercapture", releaseTouchControl);
