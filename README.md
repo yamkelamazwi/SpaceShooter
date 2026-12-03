@@ -52,12 +52,12 @@ https://github.com/yamkelamazwi/SpaceShooter
 |----------|----------|
 | Move Left | ⬅️ |
 | Move Right | ➡️ |
-| Shoot | Spacebar |
+| Shoot | Automatic |
 
 ## Mobile
 
-- Tap left side of screen to move left
-- Tap right side of screen to move right
+- Swipe left side of screen to move left
+- Swipe right side of screen to move right
 - Touch-friendly gameplay experience
 
 ---
