@@ -74,7 +74,6 @@ https://github.com/yamkelamazwi/SpaceShooter
 
 # 🎯 Challenges Solved
 
-This project was more than creating a game. It was about solving real development problems.
 
 ## 1. Creating a Continuous Game Loop
 
